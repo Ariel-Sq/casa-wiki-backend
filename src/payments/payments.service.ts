@@ -34,7 +34,7 @@ interface PreferenceItem {
 }
 
 // Surcharge rates and per-method MP restrictions live in
-// payment-method.config.ts (account_money +10%, credit_card +15%).
+// payment-method.config.ts (flat +25%, 6 fixed installments).
 
 /**
  * Stock-hold lifecycle. Checkout reserves stock BEFORE payment, so an

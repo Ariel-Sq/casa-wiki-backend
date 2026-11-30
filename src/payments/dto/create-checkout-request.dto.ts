@@ -20,9 +20,9 @@ import {
 export class CreateCheckoutRequestDto {
   @ApiPropertyOptional({
     description:
-      'How the shopper will pay inside MercadoPago. Drives the surcharge ' +
-      '(account_money/debit +10%, credit_card +15%) and which payment ' +
-      'methods the MP screen offers. Defaults to credit_card.',
+      'How the shopper will pay inside MercadoPago. The card price carries a ' +
+      'flat 25% surcharge over the cash price and can be split into 6 fixed ' +
+      'installments. Defaults to credit_card.',
     enum: CHECKOUT_PAYMENT_METHODS,
   })
   @IsOptional()
