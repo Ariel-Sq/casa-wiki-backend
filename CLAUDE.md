@@ -65,7 +65,9 @@ Swagger is at `/api/docs` (JSON at `/api/docs-json`), with `x-user-id` registere
 
 Controllers consume this through the `@UserInfo()` param decorator (`src/auth/decorators/user-info.decorator.ts`), which returns `{ userId?, sessionId?, isAuthenticated, isAnonymous }`. **Never read auth headers or session cookies directly in controllers** — use the decorator so the abstraction holds.
 
-`AuthenticatedGuard` is the "must be logged in" check. There are intentionally NO admin endpoints (and no `AdminGuard`): administrative operations (orders, product CRUD, review moderation, users) are performed via chat (Claude) directly against the database — see the decision note in the frontend's TODO.md.
+`AuthenticatedGuard` is the "must be logged in" check. Casa Wiki also has an `AdminModule` exposing `/api/admin/*` endpoints (products, categories, orders, users, hero, audit) consumed by the separate `casa-wiki-admin` panel; those routes require an authenticated user with the `admin` role.
+
+Local setup: API on **port 8081**, database `casawiki_db`, frontend on 3002, admin panel on 3004.
 
 ### Cart / session continuity
 
