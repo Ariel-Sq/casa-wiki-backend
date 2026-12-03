@@ -52,7 +52,8 @@ export class AdminGuard implements CanActivate {
 
     const ownerEmail = (process.env.OWNER_EMAIL || '').toLowerCase();
     const isOwner =
-      Boolean(ownerEmail) && user.email.toLowerCase() === ownerEmail;
+      user.role === UserRole.OWNER ||
+      (Boolean(ownerEmail) && user.email.toLowerCase() === ownerEmail);
     const role = isOwner ? UserRole.OWNER : user.role;
 
     const required = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [

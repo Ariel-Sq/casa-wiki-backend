@@ -656,7 +656,10 @@ export class AdminService {
     if (!user) throw new NotFoundException('Usuario no encontrado');
 
     const ownerEmail = (process.env.OWNER_EMAIL || '').toLowerCase();
-    if (ownerEmail && user.email.toLowerCase() === ownerEmail) {
+    if (
+      user.role === UserRole.OWNER ||
+      (ownerEmail && user.email.toLowerCase() === ownerEmail)
+    ) {
       throw new BadRequestException('El rol del dueño no se puede cambiar');
     }
 
@@ -783,7 +786,7 @@ export class AdminService {
     });
 
     const site = (
-      process.env.FRONTEND_URL ?? 'https://legasmuebles.com'
+      process.env.FRONTEND_URL ?? 'https://casawiki.tienda'
     ).replace(/\/$/, '');
     // The panel lives on its own subdomain (admin.<site>); /admin on the
     // storefront answers 404 by design.
@@ -798,11 +801,10 @@ export class AdminService {
           : 'cliente';
     const emailSent = await this.email.send(
       saved.email,
-      'Te invitaron al panel de Legas Muebles',
-      `Hola!\n\nTe habilitamos acceso al panel de Legas Muebles con rol de ${roleLabel}.\n\n` +
-        `Para entrar: abrí ${panel}, ingresá el usuario y la contraseña del equipo ` +
-        `(te los pasamos aparte) y después iniciá sesión con Google usando este mismo email.\n\n` +
-        `Si no esperabas este mensaje, ignorá este correo.\n\n— Legas Muebles`,
+      'Te invitaron al panel de Casa Wiki',
+      `Hola!\n\nTe habilitamos acceso al panel de Casa Wiki con rol de ${roleLabel}.\n\n` +
+        `Para entrar: abrí ${panel} e iniciá sesión con Google usando este mismo email.\n\n` +
+        `Si no esperabas este mensaje, ignorá este correo.\n\n— Casa Wiki`,
     );
 
     this.logger.log(
