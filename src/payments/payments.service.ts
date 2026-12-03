@@ -15,7 +15,7 @@ import { Order, OrderStatus } from './entities/order.entity';
 import {
   MERCADOPAGO_SURCHARGE_RATE,
   MERCADOPAGO_MAX_INSTALLMENTS,
-  PICKUP_DEPOSIT_RATE,
+  OFFLINE_DEPOSIT_RATE,
   TRANSFER_DISCOUNT_RATE,
 } from './payment-method.config';
 import { EmailService } from '@app/notifications/email.service';
@@ -282,15 +282,11 @@ export class PaymentsService {
       Math.round(Number(cart.totalPrice) * (1 - TRANSFER_DISCOUNT_RATE) * 100) /
       100;
 
-    // Pickup + cash/transfer requires a 50% deposit by transfer; the balance is
-    // collected on pickup. Shipments and MercadoPago never use a deposit.
-    const isPickup = contact.deliveryMethod === 'pickup';
-    const depositAmount = isPickup
-      ? Math.round(totalAmount * PICKUP_DEPOSIT_RATE * 100) / 100
-      : undefined;
-    const balanceAmount = isPickup
-      ? Math.round((totalAmount - depositAmount!) * 100) / 100
-      : undefined;
+    // Every cash/transfer order (pickup or delivery) requires a 50% deposit by
+    // transfer to start production; the balance is paid on delivery/pickup.
+    // MercadoPago orders always pay the full amount up front.
+    const depositAmount = Math.round(totalAmount * OFFLINE_DEPOSIT_RATE * 100) / 100;
+    const balanceAmount = Math.round((totalAmount - depositAmount) * 100) / 100;
 
     const order = await this.dataSource.transaction(async (manager) => {
       return this.orderService.createOrderInTx(manager, {
@@ -313,7 +309,10 @@ export class PaymentsService {
     await this.clearCartAfterPayment(userId, sessionId).catch(() => undefined);
 
     if (order.customerEmail) {
-      const email = orderEmailFor(OrderStatus.PENDING_TRANSFER, order.id);
+      const email = orderEmailFor(OrderStatus.PENDING_TRANSFER, order.id, {
+        depositAmount: order.depositAmount,
+        balanceAmount: order.balanceAmount,
+      });
       if (email) {
         // Awaited: on serverless the function freezes as soon as it
         // responds, so a floating promise can lose the email.
@@ -637,7 +636,10 @@ export class PaymentsService {
           // The confirmation email is awaited (serverless freezes the
           // function as soon as it responds).
           if (order.customerEmail && order.status !== OrderStatus.CANCELLED) {
-            const email = orderEmailFor(OrderStatus.PAID_PREPARING, order.id);
+            const email = orderEmailFor(OrderStatus.PAID_PREPARING, order.id, {
+              depositAmount: order.depositAmount,
+              balanceAmount: order.balanceAmount,
+            });
             if (email) {
               await this.emailService.send(
                 order.customerEmail,

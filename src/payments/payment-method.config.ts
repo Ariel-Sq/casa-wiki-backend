@@ -30,11 +30,11 @@ export const MERCADOPAGO_SURCHARGE_RATE = 0.25;
 export const MERCADOPAGO_MAX_INSTALLMENTS = 6;
 
 /**
- * Deposit for cash/transfer orders picked up at the shop: 50% by transfer to
- * reserve the piece, balance on pickup. Exact half — no rounding. Shipments
- * never use a deposit, and MercadoPago always pays the full amount up front.
+ * Deposit for every cash/transfer order (pickup or delivery): 50% by transfer
+ * to reserve the piece, balance paid on delivery/pickup. Exact half.
+ * MercadoPago always pays the full amount up front, so it never uses a deposit.
  */
-export const PICKUP_DEPOSIT_RATE = 0.5;
+export const OFFLINE_DEPOSIT_RATE = 0.5;
 
 /**
  * Transfer / cash discount: 0 = catalogue price is already the cash price.

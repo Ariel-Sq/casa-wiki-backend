@@ -28,17 +28,30 @@ const ARREPENTIMIENTO_URL = `${FRONTEND_URL}/arrepentimiento`;
 export function orderEmailFor(
   status: OrderStatus,
   orderId: string,
+  amounts?: { depositAmount?: number | null; balanceAmount?: number | null },
 ): OrderEmailContent | null {
   const shortId = orderId.slice(0, 8).toUpperCase();
+  const money = (value: number | string) =>
+    '$ ' + Math.round(Number(value)).toLocaleString('es-AR');
+  const depositLine =
+    amounts?.depositAmount && Number(amounts.depositAmount) > 0
+      ? `\nSeña (50%): ${money(amounts.depositAmount)}` +
+        (amounts.balanceAmount
+          ? `\nSaldo al entregar: ${money(amounts.balanceAmount)}`
+          : '')
+      : '';
   switch (status) {
     case OrderStatus.PENDING_TRANSFER:
       return {
         subject: `Pedido ${shortId} recibido — coordinamos el pago — Casa Wiki`,
         text:
           `¡Gracias por tu compra!\n\n` +
-          `Registramos tu pedido ${shortId}. Elegiste pagar por transferencia ` +
-          `o efectivo, así que te vamos a escribir por WhatsApp para pasarte los ` +
-          `datos y coordinar el pago y la entrega. Tu pedido queda reservado.\n\n` +
+          `Registramos tu pedido ${shortId}. Elegiste pagar en efectivo o por ` +
+          `transferencia, así que te vamos a escribir por WhatsApp para pasarte ` +
+          `los datos y coordinar el pago y la entrega.\n\n` +
+          `Para reservar la pieza pedimos una seña del 50% por transferencia; ` +
+          `el saldo se abona al recibir o retirar el mueble.\n` +
+          `${depositLine}\n\n` +
           `Podés seguir el estado en ${ORDERS_URL}\n\n` +
           `O escribinos vos: ${WHATSAPP}\n\n— Casa Wiki`,
       };
@@ -49,7 +62,8 @@ export function orderEmailFor(
           `¡Gracias por tu compra!\n\n` +
           `Recibimos el pago de tu pedido ${shortId} y ya estamos preparando ` +
           `todo para la fabricación. Como nuestros muebles se hacen a pedido, ` +
-          `en breve te escribimos por WhatsApp para coordinar detalles y plazos.\n\n` +
+          `en breve te escribimos por WhatsApp para coordinar detalles y plazos.\n` +
+          `${depositLine}\n\n` +
           `Podés seguir el estado en ${ORDERS_URL}\n\n` +
           `Cualquier duda: ${WHATSAPP}\n\n— Casa Wiki`,
       };
@@ -174,8 +188,8 @@ export function shopOrderEmailFor(
 
   const action = {
     new_order:
-      order.deliveryMethod === 'pickup' && order.depositAmount
-        ? 'Escribile por WhatsApp para pasarle los datos de la transferencia de la seña (48 hs para acreditarla).'
+      order.depositAmount
+        ? 'Escribile por WhatsApp para pasarle los datos de la transferencia de la seña (48 hs para acreditarla) y coordiná el saldo con la entrega.'
         : 'Escribile por WhatsApp para coordinar el pago y la entrega.',
     payment_approved:
       'El pago quedó acreditado: el pedido entra en fabricación. Confirmale por WhatsApp.',
