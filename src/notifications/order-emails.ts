@@ -5,17 +5,18 @@ export interface OrderEmailContent {
   text: string;
 }
 
-const WHATSAPP = 'https://wa.me/5491134414929';
+const WHATSAPP_PHONE = process.env.WHATSAPP_PHONE ?? '5491145892000';
+const WHATSAPP = `https://wa.me/${WHATSAPP_PHONE}`;
 
 /**
  * Public storefront URL for links inside the emails. Configurable via
- * FRONTEND_URL (set it in prod, e.g. https://legasmuebles.com); falls back to
- * the legacy domain so a missing env doesn't produce broken links.
+ * FRONTEND_URL (set it in prod, e.g. https://casawiki.tienda); falls back to
+ * the production domain so a missing env doesn't produce broken links.
  */
 const FRONTEND_URL = (
-  process.env.FRONTEND_URL ?? 'https://legas.vercel.app'
+  process.env.FRONTEND_URL ?? 'https://casawiki.tienda'
 ).replace(/\/$/, '');
-const ORDERS_URL = `${FRONTEND_URL}/orders`;
+const ORDERS_URL = `${FRONTEND_URL}/cuenta`;
 const ARREPENTIMIENTO_URL = `${FRONTEND_URL}/arrepentimiento`;
 
 /**
@@ -32,62 +33,62 @@ export function orderEmailFor(
   switch (status) {
     case OrderStatus.PENDING_TRANSFER:
       return {
-        subject: `Pedido ${shortId} recibido — coordinamos el pago — Legas Muebles`,
+        subject: `Pedido ${shortId} recibido — coordinamos el pago — Casa Wiki`,
         text:
           `¡Gracias por tu compra!\n\n` +
           `Registramos tu pedido ${shortId}. Elegiste pagar por transferencia ` +
           `o efectivo, así que te vamos a escribir por WhatsApp para pasarte los ` +
           `datos y coordinar el pago y la entrega. Tu pedido queda reservado.\n\n` +
           `Podés seguir el estado en ${ORDERS_URL}\n\n` +
-          `O escribinos vos: ${WHATSAPP}\n\n— Legas Muebles`,
+          `O escribinos vos: ${WHATSAPP}\n\n— Casa Wiki`,
       };
     case OrderStatus.PAID_PREPARING:
       return {
-        subject: `¡Pago confirmado! Pedido ${shortId} — Legas Muebles`,
+        subject: `¡Pago confirmado! Pedido ${shortId} — Casa Wiki`,
         text:
           `¡Gracias por tu compra!\n\n` +
           `Recibimos el pago de tu pedido ${shortId} y ya estamos preparando ` +
           `todo para la fabricación. Como nuestros muebles se hacen a pedido, ` +
           `en breve te escribimos por WhatsApp para coordinar detalles y plazos.\n\n` +
           `Podés seguir el estado en ${ORDERS_URL}\n\n` +
-          `Cualquier duda: ${WHATSAPP}\n\n— Legas Muebles`,
+          `Cualquier duda: ${WHATSAPP}\n\n— Casa Wiki`,
       };
     case OrderStatus.PAID_READY_TO_SHIP:
       return {
-        subject: `Tu pedido ${shortId} está listo para enviar — Legas Muebles`,
+        subject: `Tu pedido ${shortId} está listo para enviar — Casa Wiki`,
         text:
           `¡Buenas noticias!\n\n` +
           `Tu pedido ${shortId} ya está terminado y listo para despachar. ` +
           `Te contactamos por WhatsApp para coordinar la entrega.\n\n` +
-          `Estado: ${ORDERS_URL}\n\nCualquier duda: ${WHATSAPP}\n\n— Legas Muebles`,
+          `Estado: ${ORDERS_URL}\n\nCualquier duda: ${WHATSAPP}\n\n— Casa Wiki`,
       };
     case OrderStatus.PAID_SHIPPED:
       return {
-        subject: `Tu pedido ${shortId} está en camino 🚚 — Legas Muebles`,
+        subject: `Tu pedido ${shortId} está en camino 🚚 — Casa Wiki`,
         text:
           `¡Tu pedido ${shortId} ya salió!\n\n` +
           `Está en camino a la dirección coordinada. Cualquier detalle de la ` +
           `entrega lo resolvemos por WhatsApp.\n\n` +
-          `Estado: ${ORDERS_URL}\n\nCualquier duda: ${WHATSAPP}\n\n— Legas Muebles`,
+          `Estado: ${ORDERS_URL}\n\nCualquier duda: ${WHATSAPP}\n\n— Casa Wiki`,
       };
     case OrderStatus.PAID_DELIVERED:
       return {
-        subject: `Pedido ${shortId} entregado — ¡que lo disfrutes! — Legas Muebles`,
+        subject: `Pedido ${shortId} entregado — ¡que lo disfrutes! — Casa Wiki`,
         text:
           `Tu pedido ${shortId} fue entregado.\n\n` +
           `Esperamos que lo disfrutes muchos años. Si querés, dejanos una ` +
           `reseña desde ${ORDERS_URL} — nos ayuda un montón.\n\n` +
           `Recordá que tenés 10 días para arrepentirte de la compra sin costo ` +
           `(${ARREPENTIMIENTO_URL}) y 6 meses de garantía ` +
-          `legal por defectos de fabricación.\n\n— Legas Muebles`,
+          `legal por defectos de fabricación.\n\n— Casa Wiki`,
       };
     case OrderStatus.REFUNDED:
       return {
-        subject: `Reintegro del pedido ${shortId} en proceso — Legas Muebles`,
+        subject: `Reintegro del pedido ${shortId} en proceso — Casa Wiki`,
         text:
           `Procesamos el reintegro de tu pedido ${shortId} al mismo medio de ` +
           `pago. La acreditación depende de tu banco o tarjeta.\n\n` +
-          `Cualquier duda: ${WHATSAPP}\n\n— Legas Muebles`,
+          `Cualquier duda: ${WHATSAPP}\n\n— Casa Wiki`,
       };
     default:
       return null;
@@ -107,11 +108,11 @@ export function orderWhatsAppFor(
   const hola = customerName ? `Hola ${customerName.split(' ')[0]}!` : 'Hola!';
   switch (status) {
     case OrderStatus.PAID_PREPARING:
-      return `${hola} Soy Gonzalo de Legas Muebles 👋 Recibimos el pago de tu pedido ${shortId}. Ya arrancamos con la fabricación — te escribo por acá para coordinar detalles y plazos. ¡Gracias por tu compra!`;
+      return `${hola} Recibimos el pago de tu pedido ${shortId}. Ya arrancamos con la fabricación — te escribo por acá para coordinar detalles y plazos. ¡Gracias por tu compra!`;
     case OrderStatus.PAID_READY_TO_SHIP:
-      return `${hola} Tu pedido ${shortId} de Legas ya está terminado y listo para despachar 🎉 ¿Coordinamos la entrega?`;
+      return `${hola} Tu pedido ${shortId} de Casa Wiki ya está terminado y listo para despachar 🎉 ¿Coordinamos la entrega?`;
     case OrderStatus.PAID_SHIPPED:
-      return `${hola} Tu pedido ${shortId} de Legas ya está en camino 🚚 Cualquier cosa sobre la entrega me avisás por acá.`;
+      return `${hola} Tu pedido ${shortId} de Casa Wiki ya está en camino 🚚 Cualquier cosa sobre la entrega me avisás por acá.`;
     case OrderStatus.PAID_DELIVERED:
       return `${hola} ¡Pedido ${shortId} entregado! Esperamos que lo disfrutes 🙌 Si tenés un minuto, una reseña en la tienda nos ayuda muchísimo: ${ORDERS_URL}`;
     default:
@@ -127,7 +128,7 @@ export type ShopOrderEvent =
 
 /** Address of the shop (overridable so a staging deploy doesn't spam it). */
 export function shopNotificationEmail(): string {
-  return process.env.SHOP_NOTIFICATION_EMAIL || 'legasmuebles@gmail.com';
+  return process.env.SHOP_NOTIFICATION_EMAIL || 'casawiki.tienda@gmail.com';
 }
 
 const EVENT_TITLES: Record<ShopOrderEvent, string> = {
@@ -160,7 +161,7 @@ export function shopOrderEmailFor(
 
   const delivery =
     order.deliveryMethod === 'pickup'
-      ? 'Retiro en persona (Juan de Herrera 2651, Villa de Mayo)'
+      ? 'Retiro a coordinar con Casa Wiki'
       : `Envío a domicilio${order.deliveryAddress ? `:\n${order.deliveryAddress}` : ''}`;
 
   const depositLine =
@@ -183,7 +184,7 @@ export function shopOrderEmailFor(
   }[event];
 
   return {
-    subject: `[${EVENT_TITLES[event]}] Pedido ${shortId} — Legas Muebles`,
+    subject: `[${EVENT_TITLES[event]}] Pedido ${shortId} — Casa Wiki`,
     text:
       `${EVENT_TITLES[event]} en la tienda.\n\n` +
       `Pedido: ${shortId}\n` +

@@ -819,6 +819,65 @@ export class AdminService {
     };
   }
 
+  // ----- Sales stats -----
+
+  async getStats(days = 30) {
+    const span = Math.min(365, Math.max(1, days));
+    const revenueStatuses = [
+      OrderStatus.PAID_PREPARING,
+      OrderStatus.PAID_READY_TO_SHIP,
+      OrderStatus.PAID_SHIPPED,
+      OrderStatus.PAID_DELIVERED,
+    ];
+
+    const [totals] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS orders,
+              COALESCE(SUM("totalAmount"), 0)::float AS revenue,
+              COALESCE(AVG("totalAmount"), 0)::float AS average
+         FROM orders
+        WHERE status = ANY($1)
+          AND "createdAt" >= now() - ($2 || ' days')::interval`,
+      [revenueStatuses, span],
+    );
+
+    const byStatus = await this.dataSource.query(
+      `SELECT status, COUNT(*)::int AS count
+         FROM orders
+        WHERE "createdAt" >= now() - ($1 || ' days')::interval
+        GROUP BY status
+        ORDER BY count DESC`,
+      [span],
+    );
+
+    const daily = await this.dataSource.query(
+      `SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS orders,
+              COALESCE(SUM("totalAmount"), 0)::float AS revenue
+         FROM orders
+        WHERE status = ANY($1)
+          AND "createdAt" >= now() - ($2 || ' days')::interval
+        GROUP BY 1
+        ORDER BY 1`,
+      [revenueStatuses, span],
+    );
+
+    const topProducts = await this.dataSource.query(
+      `SELECT oi.title,
+              SUM(oi.quantity)::int AS units,
+              SUM(oi.quantity * oi."unitPrice")::float AS revenue
+         FROM order_items oi
+         JOIN orders o ON o.id = oi."orderId"
+        WHERE o.status = ANY($1)
+          AND o."createdAt" >= now() - ($2 || ' days')::interval
+        GROUP BY oi.title
+        ORDER BY units DESC
+        LIMIT 5`,
+      [revenueStatuses, span],
+    );
+
+    return { days: span, totals, byStatus, daily, topProducts };
+  }
+
   // ----- Home hero -----
 
   async getHero() {

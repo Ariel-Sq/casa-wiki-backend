@@ -77,7 +77,7 @@ export class EmailService {
         await this.transporter!.sendMail({
           from:
             process.env.SMTP_FROM ||
-            `"Legas Muebles" <${process.env.SMTP_USER}>`,
+            `"Casa Wiki" <${process.env.SMTP_USER}>`,
           to,
           subject,
           text,
@@ -158,7 +158,7 @@ export class EmailService {
   /** Minimal UTF-8 plain-text MIME message (base64 body, RFC 2047 subject). */
   private buildMime(to: string, subject: string, text: string): string {
     const from =
-      process.env.SMTP_FROM || `"Legas Muebles" <${this.gmailUser}>`;
+      process.env.SMTP_FROM || `"Casa Wiki" <${this.gmailUser}>`;
     const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`;
     const body = Buffer.from(text, 'utf8')
       .toString('base64')

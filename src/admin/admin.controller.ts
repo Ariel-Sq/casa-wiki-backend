@@ -246,6 +246,12 @@ export class AdminController {
     return this.adminService.updateUserRole(id, dto, this.actor(req));
   }
 
+  @Get('stats')
+  @Roles(UserRole.OWNER, UserRole.ADMIN)
+  stats(@Query('days') days?: string) {
+    return this.adminService.getStats(days ? Number(days) : undefined);
+  }
+
   @Get('audit')
   @Roles(UserRole.OWNER, UserRole.ADMIN)
   listAudit(@Query('limit') limit?: string) {
