@@ -696,8 +696,11 @@ export class AdminService {
 
   async listOrders(status?: string) {
     const rows = await this.dataSource.query(
-      `SELECT o.id, o.status, o."totalAmount", o."customerEmail", o."customerPhone",
-              o."deliveryMethod", o."deliveryAddress", o."depositAmount",
+      `SELECT o.id, o.status, o."totalAmount", o."customerName", o."customerEmail",
+              o."customerPhone", o."customerDni", o."deliveryMethod",
+              o."deliveryAddress", o."deliveryFloor", o."deliveryApartment",
+              o."deliveryCity", o."deliveryState", o."deliveryPostalCode",
+              o."deliveryNotes", o."depositAmount",
               o."balanceAmount", o."depositPaidAt", o."createdAt",
               COALESCE(SUM(oi.quantity), 0)::int AS items,
               STRING_AGG(oi.title, ' · ') AS titles

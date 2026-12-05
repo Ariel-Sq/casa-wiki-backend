@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { MercadoPagoConfig, Preference, Payment } from 'mercadopago';
 import { ProductVariationsService } from '@app/products/products.service';
 import { UsersService } from '@app/users/users.service';
+import { UpdateProfileDto } from '@app/users/dto/update-profile.dto';
 import { CheckoutItemDto } from './dto/checkout.dto';
 import { PreferenceRequest } from 'mercadopago/dist/clients/preference/commonTypes';
 import { PaymentData } from './types/payment.types';
@@ -49,6 +50,63 @@ export const STOCK_HOLD_RELEASE_MINUTES = 90;
 // WhatsApp, so their stock hold is released on a much longer window.
 export const TRANSFER_RELEASE_DAYS = 14;
 
+/**
+ * Contact + shipping data captured on the checkout form. Snapshotted onto the
+ * order and, for logged-in shoppers, saved to their profile so the next
+ * purchase autocompletes.
+ */
+
+function contactName(contact: CheckoutContact): string | undefined {
+  const name = [contact.customerFirstName, contact.customerLastName]
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+  return name || undefined;
+}
+
+
+/**
+ * Save the checkout contact/shipping data on the shopper's profile so the
+ * next purchase autocompletes. Anonymous checkouts are skipped; failures are
+ * logged, never propagated (an order must not break because of this).
+ */
+function profilePatchFromCheckout(
+  contact: CheckoutContact,
+): UpdateProfileDto {
+  const patch: UpdateProfileDto = {};
+  const str = (value?: string) => (value ?? '').trim();
+  if (str(contact.customerFirstName)) patch.firstName = str(contact.customerFirstName);
+  if (str(contact.customerLastName)) patch.lastName = str(contact.customerLastName);
+  if (str(contact.customerPhone)) patch.phoneNumber = str(contact.customerPhone);
+  if (str(contact.customerDni)) patch.dni = str(contact.customerDni);
+  if (contact.deliveryMethod !== 'pickup') {
+    if (str(contact.deliveryAddress)) patch.address = str(contact.deliveryAddress);
+    if (str(contact.deliveryFloor)) patch.floor = str(contact.deliveryFloor);
+    if (str(contact.deliveryApartment)) patch.apartment = str(contact.deliveryApartment);
+    if (str(contact.deliveryCity)) patch.city = str(contact.deliveryCity);
+    if (str(contact.deliveryState)) patch.state = str(contact.deliveryState);
+    if (str(contact.deliveryPostalCode)) patch.zipCode = str(contact.deliveryPostalCode);
+    if (str(contact.deliveryNotes)) patch.deliveryNotes = str(contact.deliveryNotes);
+  }
+  return patch;
+}
+
+export interface CheckoutContact {
+  customerFirstName?: string;
+  customerLastName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerDni?: string;
+  deliveryMethod?: 'delivery' | 'pickup';
+  deliveryAddress?: string;
+  deliveryFloor?: string;
+  deliveryApartment?: string;
+  deliveryCity?: string;
+  deliveryState?: string;
+  deliveryPostalCode?: string;
+  deliveryNotes?: string;
+}
+
 @Injectable()
 export class PaymentsService {
   private client: MercadoPagoConfig;
@@ -82,13 +140,7 @@ export class PaymentsService {
     cart: Cart,
     userId?: string,
     sessionId?: string,
-    contact: {
-      customerEmail?: string;
-      customerPhone?: string;
-      customerDni?: string;
-      deliveryMethod?: 'delivery' | 'pickup';
-      deliveryAddress?: string;
-    } = {},
+    contact: CheckoutContact = {},
     idempotencyKey?: string,
   ) {
     if (userId) {
@@ -152,14 +204,23 @@ export class PaymentsService {
         sessionId,
         items: checkoutItems,
         totalAmount,
+        customerName: contactName(contact),
         customerEmail: contact.customerEmail,
         customerPhone: contact.customerPhone,
         customerDni: contact.customerDni,
         deliveryMethod: contact.deliveryMethod,
         deliveryAddress: contact.deliveryAddress,
+        deliveryFloor: contact.deliveryFloor,
+        deliveryApartment: contact.deliveryApartment,
+        deliveryCity: contact.deliveryCity,
+        deliveryState: contact.deliveryState,
+        deliveryPostalCode: contact.deliveryPostalCode,
+        deliveryNotes: contact.deliveryNotes,
         checkoutKey: idempotencyKey,
       });
     });
+
+    await this.rememberCheckoutProfile(userId, contact);
 
     // Phase 2 — call MercadoPago after COMMIT. If it fails, compensate.
     try {
@@ -241,6 +302,22 @@ export class PaymentsService {
     return url ?? pref.init_point ?? pref.sandbox_init_point ?? '';
   }
 
+  private async rememberCheckoutProfile(
+    userId: string | undefined,
+    contact: CheckoutContact,
+  ): Promise<void> {
+    if (!userId) return;
+    const patch = profilePatchFromCheckout(contact);
+    if (Object.keys(patch).length === 0) return;
+    await this.usersService
+      .update(userId, patch)
+      .catch((err) =>
+        this.logger.warn(
+          `could not save checkout profile for user ${userId}: ${err.message}`,
+        ),
+      );
+  }
+
   /**
    * Offline checkout (transfer/cash): reserve stock and create the order at
    * the discounted transfer price, status PENDING_TRANSFER. No MercadoPago
@@ -251,13 +328,7 @@ export class PaymentsService {
     cart: Cart,
     userId?: string,
     sessionId?: string,
-    contact: {
-      customerEmail?: string;
-      customerPhone?: string;
-      customerDni?: string;
-      deliveryMethod?: 'delivery' | 'pickup';
-      deliveryAddress?: string;
-    } = {},
+    contact: CheckoutContact = {},
   ): Promise<Order> {
     if (userId) {
       await this.usersService.findById(userId);
@@ -294,16 +365,25 @@ export class PaymentsService {
         sessionId,
         items: checkoutItems,
         totalAmount,
+        customerName: contactName(contact),
         customerEmail: contact.customerEmail,
         customerPhone: contact.customerPhone,
         customerDni: contact.customerDni,
         deliveryMethod: contact.deliveryMethod,
         deliveryAddress: contact.deliveryAddress,
+        deliveryFloor: contact.deliveryFloor,
+        deliveryApartment: contact.deliveryApartment,
+        deliveryCity: contact.deliveryCity,
+        deliveryState: contact.deliveryState,
+        deliveryPostalCode: contact.deliveryPostalCode,
+        deliveryNotes: contact.deliveryNotes,
         status: OrderStatus.PENDING_TRANSFER,
         depositAmount,
         balanceAmount,
       });
     });
+
+    await this.rememberCheckoutProfile(userId, contact);
 
     // Clear the cart now (offline orders have no webhook to do it later).
     await this.clearCartAfterPayment(userId, sessionId).catch(() => undefined);

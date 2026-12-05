@@ -173,10 +173,34 @@ export function shopOrderEmailFor(
     )
     .join('\n');
 
+  const deliveryLines: string[] = [];
+  if (order.deliveryMethod !== 'pickup') {
+    if (order.deliveryAddress) {
+      const street = [
+        order.deliveryAddress,
+        order.deliveryFloor ? `Piso ${order.deliveryFloor}` : '',
+        order.deliveryApartment ? `Depto ${order.deliveryApartment}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      deliveryLines.push(street);
+    }
+    const locality = [
+      order.deliveryCity,
+      order.deliveryState,
+      order.deliveryPostalCode,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    if (locality) deliveryLines.push(locality);
+    if (order.deliveryNotes) {
+      deliveryLines.push(`Referencias: ${order.deliveryNotes}`);
+    }
+  }
   const delivery =
     order.deliveryMethod === 'pickup'
       ? 'Retiro a coordinar con Casa Wiki'
-      : `Envío a domicilio${order.deliveryAddress ? `:\n${order.deliveryAddress}` : ''}`;
+      : `Envío a domicilio${deliveryLines.length ? `:\n${deliveryLines.join('\n')}` : ''}`;
 
   const depositLine =
     order.depositAmount && Number(order.depositAmount) > 0
@@ -205,6 +229,7 @@ export function shopOrderEmailFor(
       `Estado: ${order.status}\n` +
       `Fecha: ${new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires' })}\n\n` +
       `CLIENTE\n` +
+      `Nombre: ${order.customerName ?? '—'}\n` +
       `Email: ${order.customerEmail ?? '—'}\n` +
       `Teléfono: ${order.customerPhone ?? '—'}\n` +
       `DNI: ${order.customerDni ?? '—'}\n\n` +

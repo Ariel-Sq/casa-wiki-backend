@@ -74,11 +74,19 @@ export class PaymentsController {
     }
 
     const contact = {
+      customerFirstName: body.customerFirstName,
+      customerLastName: body.customerLastName,
       customerEmail: body.customerEmail,
       customerPhone: body.customerPhone,
       customerDni: body.customerDni,
       deliveryMethod: body.deliveryMethod,
       deliveryAddress: body.deliveryAddress,
+      deliveryFloor: body.deliveryFloor,
+      deliveryApartment: body.deliveryApartment,
+      deliveryCity: body.deliveryCity,
+      deliveryState: body.deliveryState,
+      deliveryPostalCode: body.deliveryPostalCode,
+      deliveryNotes: body.deliveryNotes,
     };
 
     // Offline (transfer/cash): place the order, coordinate payment by

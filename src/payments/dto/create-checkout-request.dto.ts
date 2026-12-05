@@ -28,6 +28,18 @@ export class CreateCheckoutRequestDto {
   @IsOptional()
   @IsIn(CHECKOUT_PAYMENT_METHODS)
   paymentMethod?: CheckoutPaymentMethod;
+  @ApiPropertyOptional({ example: 'Ana' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  customerFirstName?: string;
+
+  @ApiPropertyOptional({ example: 'Gómez' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  customerLastName?: string;
+
   @ApiPropertyOptional({ example: 'cliente@example.com' })
   @IsOptional()
   @IsEmail()
@@ -51,11 +63,49 @@ export class CreateCheckoutRequestDto {
   @IsIn(['delivery', 'pickup'])
   deliveryMethod?: 'delivery' | 'pickup';
 
-  @ApiPropertyOptional({ example: 'Av. Siempre Viva 742, piso 3, CABA' })
+  @ApiPropertyOptional({ example: 'Av. Siempre Viva 742' })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   deliveryAddress?: string;
+
+  @ApiPropertyOptional({ example: '3' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  deliveryFloor?: string;
+
+  @ApiPropertyOptional({ example: 'B' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  deliveryApartment?: string;
+
+  @ApiPropertyOptional({ example: 'Buenos Aires' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deliveryCity?: string;
+
+  @ApiPropertyOptional({ example: 'CABA' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deliveryState?: string;
+
+  @ApiPropertyOptional({ example: 'C1043' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  deliveryPostalCode?: string;
+
+  @ApiPropertyOptional({
+    example: 'Entre Av. Rivadavia y Mitre, portón negro, timbre 3B',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  deliveryNotes?: string;
 
   @ApiPropertyOptional({
     description:

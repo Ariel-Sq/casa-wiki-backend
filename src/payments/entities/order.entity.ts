@@ -55,6 +55,10 @@ export class Order {
   @Column('decimal', { precision: 10, scale: 2 })
   totalAmount: number;
 
+  /** Full name as entered at checkout (first + last). */
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  customerName: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   customerEmail: string | null;
 
@@ -67,8 +71,28 @@ export class Order {
   @Column({ type: 'varchar', nullable: true, default: 'delivery' })
   deliveryMethod: string | null;
 
+  /** Street and number. */
   @Column({ type: 'varchar', nullable: true })
   deliveryAddress: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  deliveryFloor: string | null;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  deliveryApartment: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  deliveryCity: string | null;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  deliveryState: string | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  deliveryPostalCode: string | null;
+
+  /** Between streets, gate, access hours, other references. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  deliveryNotes: string | null;
 
   /**
    * Deposit on cash/transfer orders (pickup or delivery): 50% paid by

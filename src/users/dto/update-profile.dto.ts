@@ -55,6 +55,24 @@ export class UpdateProfileDto {
   @MaxLength(20)
   zipCode?: string;
 
+  @ApiPropertyOptional({ example: '3' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  floor?: string;
+
+  @ApiPropertyOptional({ example: 'B' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  apartment?: string;
+
+  @ApiPropertyOptional({ example: 'Entre Av. Rivadavia y Mitre, portón negro' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  deliveryNotes?: string;
+
   @ApiPropertyOptional({ example: 'Argentina' })
   @IsOptional()
   @IsString()

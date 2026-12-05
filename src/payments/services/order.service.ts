@@ -42,11 +42,18 @@ export class OrderService {
       sessionId?: string;
       items: CheckoutItemDto[];
       totalAmount: number;
+      customerName?: string;
       customerEmail?: string;
       customerPhone?: string;
       customerDni?: string;
       deliveryMethod?: 'delivery' | 'pickup';
       deliveryAddress?: string;
+      deliveryFloor?: string;
+      deliveryApartment?: string;
+      deliveryCity?: string;
+      deliveryState?: string;
+      deliveryPostalCode?: string;
+      deliveryNotes?: string;
       status?: OrderStatus;
       checkoutKey?: string;
       depositAmount?: number;
@@ -62,11 +69,18 @@ export class OrderService {
       sessionId: data.sessionId || undefined,
       status: data.status ?? OrderStatus.PROCESSING_PAYMENT,
       totalAmount: data.totalAmount,
+      customerName: data.customerName ?? null,
       customerEmail: data.customerEmail ?? null,
       customerPhone: data.customerPhone ?? null,
       customerDni: data.customerDni ?? null,
       deliveryMethod: data.deliveryMethod ?? 'delivery',
       deliveryAddress: data.deliveryAddress ?? null,
+      deliveryFloor: data.deliveryFloor ?? null,
+      deliveryApartment: data.deliveryApartment ?? null,
+      deliveryCity: data.deliveryCity ?? null,
+      deliveryState: data.deliveryState ?? null,
+      deliveryPostalCode: data.deliveryPostalCode ?? null,
+      deliveryNotes: data.deliveryNotes ?? null,
       checkoutKey: data.checkoutKey ?? null,
       depositAmount: data.depositAmount ?? null,
       balanceAmount: data.balanceAmount ?? null,

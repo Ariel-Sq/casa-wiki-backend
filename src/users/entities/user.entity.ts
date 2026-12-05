@@ -91,6 +91,16 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   zipCode: string;
 
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  floor: string;
+
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  apartment: string;
+
+  /** Delivery notes: between streets, gate, access hours, anything useful. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  deliveryNotes: string;
+
   @Column({ type: 'varchar', nullable: true })
   country: string;
 
