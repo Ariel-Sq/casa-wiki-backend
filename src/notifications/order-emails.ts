@@ -5,7 +5,7 @@ export interface OrderEmailContent {
   text: string;
 }
 
-const WHATSAPP_PHONE = process.env.WHATSAPP_PHONE ?? '5491145892000';
+const WHATSAPP_PHONE = process.env.WHATSAPP_PHONE ?? '5491124097141';
 const WHATSAPP = `https://wa.me/${WHATSAPP_PHONE}`;
 
 /**
