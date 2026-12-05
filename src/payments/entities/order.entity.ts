@@ -71,9 +71,13 @@ export class Order {
   @Column({ type: 'varchar', nullable: true, default: 'delivery' })
   deliveryMethod: string | null;
 
-  /** Street and number. */
+  /** Street. */
   @Column({ type: 'varchar', nullable: true })
   deliveryAddress: string | null;
+
+  /** House number, kept apart so the address stays unambiguous. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  deliveryNumber: string | null;
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   deliveryFloor: string | null;

@@ -81,6 +81,7 @@ function profilePatchFromCheckout(
   if (str(contact.customerDni)) patch.dni = str(contact.customerDni);
   if (contact.deliveryMethod !== 'pickup') {
     if (str(contact.deliveryAddress)) patch.address = str(contact.deliveryAddress);
+    if (str(contact.deliveryNumber)) patch.addressNumber = str(contact.deliveryNumber);
     if (str(contact.deliveryFloor)) patch.floor = str(contact.deliveryFloor);
     if (str(contact.deliveryApartment)) patch.apartment = str(contact.deliveryApartment);
     if (str(contact.deliveryCity)) patch.city = str(contact.deliveryCity);
@@ -99,6 +100,7 @@ export interface CheckoutContact {
   customerDni?: string;
   deliveryMethod?: 'delivery' | 'pickup';
   deliveryAddress?: string;
+  deliveryNumber?: string;
   deliveryFloor?: string;
   deliveryApartment?: string;
   deliveryCity?: string;
@@ -210,6 +212,7 @@ export class PaymentsService {
         customerDni: contact.customerDni,
         deliveryMethod: contact.deliveryMethod,
         deliveryAddress: contact.deliveryAddress,
+        deliveryNumber: contact.deliveryNumber,
         deliveryFloor: contact.deliveryFloor,
         deliveryApartment: contact.deliveryApartment,
         deliveryCity: contact.deliveryCity,
@@ -371,6 +374,7 @@ export class PaymentsService {
         customerDni: contact.customerDni,
         deliveryMethod: contact.deliveryMethod,
         deliveryAddress: contact.deliveryAddress,
+        deliveryNumber: contact.deliveryNumber,
         deliveryFloor: contact.deliveryFloor,
         deliveryApartment: contact.deliveryApartment,
         deliveryCity: contact.deliveryCity,

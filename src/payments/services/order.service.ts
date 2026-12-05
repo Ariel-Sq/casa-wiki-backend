@@ -48,6 +48,7 @@ export class OrderService {
       customerDni?: string;
       deliveryMethod?: 'delivery' | 'pickup';
       deliveryAddress?: string;
+      deliveryNumber?: string;
       deliveryFloor?: string;
       deliveryApartment?: string;
       deliveryCity?: string;
@@ -75,6 +76,7 @@ export class OrderService {
       customerDni: data.customerDni ?? null,
       deliveryMethod: data.deliveryMethod ?? 'delivery',
       deliveryAddress: data.deliveryAddress ?? null,
+      deliveryNumber: data.deliveryNumber ?? null,
       deliveryFloor: data.deliveryFloor ?? null,
       deliveryApartment: data.deliveryApartment ?? null,
       deliveryCity: data.deliveryCity ?? null,

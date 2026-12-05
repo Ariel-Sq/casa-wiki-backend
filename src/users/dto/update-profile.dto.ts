@@ -31,11 +31,17 @@ export class UpdateProfileDto {
   @MaxLength(20)
   dni?: string;
 
-  @ApiPropertyOptional({ example: 'Av. Corrientes 1234' })
+  @ApiPropertyOptional({ example: 'Av. Corrientes' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   address?: string;
+
+  @ApiPropertyOptional({ example: '1234' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  addressNumber?: string;
 
   @ApiPropertyOptional({ example: 'Buenos Aires' })
   @IsOptional()

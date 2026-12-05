@@ -63,11 +63,17 @@ export class CreateCheckoutRequestDto {
   @IsIn(['delivery', 'pickup'])
   deliveryMethod?: 'delivery' | 'pickup';
 
-  @ApiPropertyOptional({ example: 'Av. Siempre Viva 742' })
+  @ApiPropertyOptional({ example: 'Av. Siempre Viva' })
   @IsOptional()
   @IsString()
   @MaxLength(500)
   deliveryAddress?: string;
+
+  @ApiPropertyOptional({ example: '742' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  deliveryNumber?: string;
 
   @ApiPropertyOptional({ example: '3' })
   @IsOptional()

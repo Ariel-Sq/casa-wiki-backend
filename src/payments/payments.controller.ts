@@ -81,6 +81,7 @@ export class PaymentsController {
       customerDni: body.customerDni,
       deliveryMethod: body.deliveryMethod,
       deliveryAddress: body.deliveryAddress,
+      deliveryNumber: body.deliveryNumber,
       deliveryFloor: body.deliveryFloor,
       deliveryApartment: body.deliveryApartment,
       deliveryCity: body.deliveryCity,

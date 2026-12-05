@@ -82,6 +82,9 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   address: string;
 
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  addressNumber: string;
+
   @Column({ type: 'varchar', nullable: true })
   city: string;
 

@@ -698,7 +698,8 @@ export class AdminService {
     const rows = await this.dataSource.query(
       `SELECT o.id, o.status, o."totalAmount", o."customerName", o."customerEmail",
               o."customerPhone", o."customerDni", o."deliveryMethod",
-              o."deliveryAddress", o."deliveryFloor", o."deliveryApartment",
+              o."deliveryAddress", o."deliveryNumber", o."deliveryFloor",
+              o."deliveryApartment",
               o."deliveryCity", o."deliveryState", o."deliveryPostalCode",
               o."deliveryNotes", o."depositAmount",
               o."balanceAmount", o."depositPaidAt", o."createdAt",

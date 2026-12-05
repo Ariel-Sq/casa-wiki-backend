@@ -177,7 +177,7 @@ export function shopOrderEmailFor(
   if (order.deliveryMethod !== 'pickup') {
     if (order.deliveryAddress) {
       const street = [
-        order.deliveryAddress,
+        [order.deliveryAddress, order.deliveryNumber].filter(Boolean).join(' '),
         order.deliveryFloor ? `Piso ${order.deliveryFloor}` : '',
         order.deliveryApartment ? `Depto ${order.deliveryApartment}` : '',
       ]
