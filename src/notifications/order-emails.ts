@@ -9,6 +9,27 @@ const WHATSAPP_PHONE = process.env.WHATSAPP_PHONE ?? '5491124097141';
 const WHATSAPP = `https://wa.me/${WHATSAPP_PHONE}`;
 
 /**
+ * wa.me link for the buyer's phone, so the shop can open the chat with one
+ * tap from the internal email. Argentine mobiles need the 9 after the country
+ * code (11 4455-6677 → 5491144556677); numbers already saved with it are
+ * respected.
+ */
+function buyerWhatsAppLink(raw: string | null, shortId: string): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '').replace(/^0+/, '');
+  if (digits.length < 8) return null;
+
+  const international = digits.startsWith('549')
+    ? digits
+    : digits.startsWith('54')
+      ? `549${digits.slice(2)}`
+      : `549${digits}`;
+
+  const text = `Hola! Te escribo por tu pedido ${shortId} de Casa Wiki.`;
+  return `https://wa.me/${international}?text=${encodeURIComponent(text)}`;
+}
+
+/**
  * Public storefront URL for links inside the emails. Configurable via
  * FRONTEND_URL (set it in prod, e.g. https://casawiki.tienda); falls back to
  * the production domain so a missing env doesn't produce broken links.
@@ -164,6 +185,7 @@ export function shopOrderEmailFor(
   event: ShopOrderEvent,
 ): OrderEmailContent {
   const shortId = order.id.slice(0, 8).toUpperCase();
+  const buyerWhatsApp = buyerWhatsAppLink(order.customerPhone ?? null, shortId);
   const items = (order.items || [])
     .map(
       (item) =>
@@ -205,7 +227,9 @@ export function shopOrderEmailFor(
   const depositLine =
     order.depositAmount && Number(order.depositAmount) > 0
       ? `\nSeña (50%): ${money(order.depositAmount)}` +
-        `\nSaldo al retirar: ${money(
+        `\nSaldo ${
+          order.deliveryMethod === 'pickup' ? 'al retirar' : 'al entregar'
+        }: ${money(
           order.balanceAmount ?? Number(order.totalAmount) - Number(order.depositAmount),
         )}`
       : '';
@@ -232,6 +256,7 @@ export function shopOrderEmailFor(
       `Nombre: ${order.customerName ?? '—'}\n` +
       `Email: ${order.customerEmail ?? '—'}\n` +
       `Teléfono: ${order.customerPhone ?? '—'}\n` +
+      (buyerWhatsApp ? `WhatsApp: ${buyerWhatsApp}\n` : '') +
       `DNI: ${order.customerDni ?? '—'}\n\n` +
       `ENTREGA\n${delivery}\n\n` +
       `PRODUCTOS\n${items || '—'}\n\n` +

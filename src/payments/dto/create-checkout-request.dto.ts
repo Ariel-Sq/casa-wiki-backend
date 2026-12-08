@@ -20,8 +20,8 @@ import {
 export class CreateCheckoutRequestDto {
   @ApiPropertyOptional({
     description:
-      'How the shopper will pay inside MercadoPago. The card price carries a ' +
-      'flat 25% surcharge over the cash price and can be split into 6 fixed ' +
+      'How the shopper will pay inside MercadoPago. The card price is the list ' +
+      'price (cash/transfer pays 20% off the list) and can be split into 6 fixed ' +
       'installments. Defaults to credit_card.',
     enum: CHECKOUT_PAYMENT_METHODS,
   })
