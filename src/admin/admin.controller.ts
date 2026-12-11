@@ -25,10 +25,12 @@ import {
   UpdateOrderStatusDto,
   UpdateHeroDto,
   UpdateProductDto,
+  UpdateReviewStatusDto,
   UpdateUserRoleDto,
   UpdateVariationDto,
 } from './dto/admin.dto';
 import { UserRole } from '@app/users/entities/user.entity';
+import { ReviewStatus } from '@app/reviews/entities/review.entity';
 
 /**
  * Admin panel API. Every route requires a signed-in user whose *database* role
@@ -256,5 +258,36 @@ export class AdminController {
   @Roles(UserRole.OWNER, UserRole.ADMIN)
   listAudit(@Query('limit') limit?: string) {
     return this.adminService.listAudit(limit ? Number(limit) : undefined);
+  }
+
+  // ----- Reviews -----
+
+  @Get('reviews')
+  @Roles(UserRole.OWNER, UserRole.ADMIN, UserRole.EDITOR)
+  @ApiOperation({ summary: 'List reviews for moderation' })
+  listReviews(@Query('status') status?: string) {
+    return this.adminService.listReviews(status);
+  }
+
+  @Patch('reviews/:id/status')
+  @Roles(UserRole.OWNER, UserRole.ADMIN, UserRole.EDITOR)
+  @ApiOperation({ summary: 'Approve, reject, hide or re-queue a review' })
+  setReviewStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateReviewStatusDto,
+    @Req() req: any,
+  ) {
+    return this.adminService.setReviewStatus(
+      id,
+      dto.status as ReviewStatus,
+      this.actor(req),
+    );
+  }
+
+  @Delete('reviews/:id')
+  @Roles(UserRole.OWNER, UserRole.ADMIN)
+  @ApiOperation({ summary: 'Permanently delete a review' })
+  deleteReview(@Param('id') id: string, @Req() req: any) {
+    return this.adminService.deleteReview(id, this.actor(req));
   }
 }

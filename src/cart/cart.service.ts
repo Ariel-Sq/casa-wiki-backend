@@ -116,10 +116,7 @@ export class CartService {
   /**
    * Add a product to the cart.
    *
-   * NOTE: stock check here is advisory (UX hint only). Authoritative
-   * reservation happens in PaymentsService.createCheckoutPreferenceFromCart
-   * under a pessimistic_write lock + atomic decrement. Two carts can both
-   * pass this check — the loser will fail at checkout, not here.
+   * Quantity is free: every product is made to order.
    *
    * @param userId - Optional user ID for authenticated users
    * @param sessionId - Optional session ID for anonymous users
@@ -142,7 +139,6 @@ export class CartService {
       );
     }
 
-    // Every product is made to order: there is no stock to check.
     // Get or create cart
     const cart = await this.getOrCreateCart(userId, sessionId);
 
@@ -218,18 +214,6 @@ export class CartService {
 
     if (!cartItem) {
       throw new NotFoundException(`Item with ID ${itemId} not found in cart`);
-    }
-
-    // Check stock availability for new quantity
-    const productVariation =
-      await this.productVariationsService.findByIdWithDetails(
-        cartItem.productVariationId,
-      );
-
-    if (!productVariation) {
-      throw new NotFoundException(
-        `Product variation with ID ${cartItem.productVariationId} not found`,
-      );
     }
 
     // Update quantity and price

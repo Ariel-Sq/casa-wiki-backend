@@ -242,7 +242,7 @@ export function shopOrderEmailFor(
     payment_approved:
       'El pago quedó acreditado: el pedido entra en fabricación. Confirmale por WhatsApp.',
     payment_rejected:
-      'El pago no se acreditó y el stock se liberó. Si el cliente insiste, que vuelva a intentar.',
+      'El pago no se acreditó y el pedido quedó cancelado. Si el cliente insiste, que vuelva a intentar.',
   }[event];
 
   return {

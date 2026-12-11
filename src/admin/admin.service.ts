@@ -14,6 +14,9 @@ import { ProductImage } from '@app/products/entities/product-image.entity';
 import { Category } from '@app/categories/entities/category.entity';
 import { User, UserRole, AuthProvider } from '@app/users/entities/user.entity';
 import { Order, OrderStatus } from '@app/payments/entities/order.entity';
+import { Review, ReviewStatus } from '@app/reviews/entities/review.entity';
+import { ModerationService } from '@app/reviews/services/moderation.service';
+import { ReviewsService } from '@app/reviews/services/reviews.service';
 import { EmailService } from '@app/notifications/email.service';
 import { SiteService } from '@app/site/site.service';
 import { publicImageUrl } from '@app/utils/image-url';
@@ -61,6 +64,10 @@ export class AdminService {
     private readonly categories: Repository<Category>,
     @InjectRepository(User)
     private readonly users: Repository<User>,
+    @InjectRepository(Review)
+    private readonly reviewRepository: Repository<Review>,
+    private readonly moderation: ModerationService,
+    private readonly reviewsService: ReviewsService,
     @Inject('StorageService')
     private readonly storage: IStorageService,
     private readonly audit: AdminAuditService,
@@ -164,11 +171,8 @@ export class AdminService {
 
     return {
       ...template,
-      // Stock is not part of the panel anymore (everything is made to order);
-      // `undefined` keys are dropped from the JSON payload.
       variations: variations.map((v) => ({
         ...v,
-        stock: undefined,
         images: images
           .filter((img) => img.variation_id === v.id)
           .map((img) => ({ ...img, url: publicImageUrl(img) })),
@@ -338,6 +342,9 @@ export class AdminService {
       suffix += 1;
     }
 
+    // Inherit the material from an existing variation when there is one. Any
+    // product, in any wood, can be published from the panel; the storefront
+    // has no material filter.
     const material = template.variations?.[0]?.attributes?.material as
       | string
       | undefined;
@@ -347,7 +354,6 @@ export class AdminService {
       sku,
       name: `${template.name} · ${label}`,
       price: dto.price,
-      stock: 0,
       // Keep the attribute meaningful: a real measurement goes to `medida`,
       // anything else ("2 plazas", "Único") is a variant label.
       attributes: {
@@ -1120,5 +1126,112 @@ export class AdminService {
       payload: { name: category.name, slug: category.slug, products },
     });
     return { ok: true, products };
+  }
+
+  // ----- Reviews -----
+
+  /** Moderation queue; `status` is a ReviewStatus or "all". */
+  async listReviews(status?: string) {
+    const qb = this.reviewRepository
+      .createQueryBuilder('review')
+      .leftJoinAndSelect('review.user', 'user')
+      .leftJoinAndSelect('review.productVariation', 'variation')
+      .orderBy('review.createdAt', 'DESC');
+
+    if (status && status !== 'all') {
+      qb.where('review.status = :status', { status });
+    }
+
+    const rows = await qb.getMany();
+    return rows.map((review) => {
+      const author =
+        review.authorName ??
+        [review.user?.firstName, review.user?.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+      return {
+        id: review.id,
+        rating: review.rating,
+        title: review.title,
+        content: review.content,
+        authorName: author || null,
+        status: review.status,
+        isVerifiedPurchase: review.isVerifiedPurchase,
+        createdAt: review.createdAt,
+        product: review.productVariation?.name ?? 'Producto',
+        userEmail: review.user?.email ?? null,
+      };
+    });
+  }
+
+  async setReviewStatus(
+    id: string,
+    status: ReviewStatus,
+    actor: AdminActor,
+  ): Promise<Review> {
+    const review = await this.reviewRepository.findOne({ where: { id } });
+    if (!review) throw new NotFoundException('Reseña no encontrada');
+
+    let saved: Review;
+    switch (status) {
+      case ReviewStatus.APPROVED:
+        saved = await this.moderation.approveReview(id, actor.id);
+        break;
+      case ReviewStatus.REJECTED:
+        saved = await this.moderation.rejectReview(
+          id,
+          actor.id,
+          'Rechazada desde el panel',
+        );
+        break;
+      case ReviewStatus.HIDDEN:
+        saved = await this.moderation.hideReview(
+          id,
+          actor.id,
+          'Oculta desde el panel',
+        );
+        break;
+      case ReviewStatus.PENDING:
+        review.status = ReviewStatus.PENDING;
+        review.moderationReason = null as unknown as string;
+        review.moderatedBy = null as unknown as string;
+        saved = await this.reviewRepository.save(review);
+        await this.reviewsService.recomputeRatingSummary(
+          review.productVariationId,
+        );
+        break;
+      default:
+        throw new BadRequestException('Estado de reseña inválido');
+    }
+
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'update',
+      entity: 'review',
+      entityId: id,
+      payload: { status },
+    });
+    return saved;
+  }
+
+  async deleteReview(id: string, actor: AdminActor) {
+    const review = await this.reviewRepository.findOne({ where: { id } });
+    if (!review) throw new NotFoundException('Reseña no encontrada');
+
+    const variationId = review.productVariationId;
+    await this.reviewRepository.remove(review);
+    await this.reviewsService.recomputeRatingSummary(variationId);
+
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'delete',
+      entity: 'review',
+      entityId: id,
+      payload: { title: review.title, rating: review.rating },
+    });
+    return { ok: true };
   }
 }

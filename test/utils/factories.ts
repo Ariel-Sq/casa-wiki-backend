@@ -14,7 +14,6 @@ export function createTestProductVariation(
     sku: 'TEST-SKU',
     name: 'Test ProductVariation',
     price: 99,
-    stock: 10,
     is_active: true,
     sort_order: 0,
     created_at: new Date(),

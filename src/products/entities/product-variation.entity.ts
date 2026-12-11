@@ -45,9 +45,6 @@ export class ProductVariation {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   price: number;
 
-  @Column({ type: 'int', default: 0 })
-  stock: number;
-
   @Column({ type: 'jsonb', nullable: true })
   attributes: Record<string, any>;
 

@@ -192,3 +192,8 @@ export class UpdateHeroDto {
   @Max(100)
   imagePosition?: number;
 }
+
+export class UpdateReviewStatusDto {
+  @IsIn(['pending', 'approved', 'rejected', 'hidden'])
+  status: 'pending' | 'approved' | 'rejected' | 'hidden';
+}

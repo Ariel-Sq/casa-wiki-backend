@@ -109,9 +109,9 @@ export class OrderService {
   }
 
   /**
-   * Orders still awaiting payment older than `maxAgeMinutes` — their
-   * reserved stock is considered an expired hold (buyer abandoned the MP
-   * checkout). The age is computed against the DATABASE clock: `createdAt`
+   * Orders still awaiting payment older than `maxAgeMinutes` — the buyer
+   * abandoned the MP checkout. The age is computed against the DATABASE
+   * clock: `createdAt`
    * is a naive timestamp and passing a JS Date would serialize it in the
    * app's local timezone, skewing the cutoff.
    */
@@ -148,8 +148,8 @@ export class OrderService {
 
   /**
    * The shopper's own in-flight checkouts. A shopper has at most one live
-   * checkout: starting a new one supersedes these (stock back, cancelled,
-   * MP preference expired).
+   * checkout: starting a new one supersedes these (cancelled, MP preference
+   * expired).
    */
   async findPendingForOwner(
     userId?: string,
@@ -222,11 +222,11 @@ export class OrderService {
       .leftJoinAndSelect('variation.images', 'image')
       .leftJoinAndSelect('order.paymentDetails', 'paymentDetail')
       .orderBy('order.createdAt', 'DESC');
-    // `processing_payment` orders are just a stock hold created when the
+    // `processing_payment` orders are a checkout attempt created when the
     // shopper reaches the MercadoPago step — they must not show up in the
     // order history (abandoned checkouts would look like real orders). Same
-    // for `expired` holds (superseded/abandoned). The cron sweep cancels
-    // them after the hold window.
+    // for `expired` ones (superseded/abandoned). The cron sweep cancels
+    // them after the checkout window.
     if (userId) {
       qb.where('order.userId = :userId', { userId });
     } else {
@@ -350,17 +350,16 @@ export class OrderService {
           orderStatus === OrderStatus.REFUNDED);
 
       // A payment landing on a CANCELLED order means the shopper paid a
-      // preference we already superseded/expired (its stock went back).
-      // Never resurrect it silently — record the payment detail (above)
-      // and scream so it gets manual review + refund via the MP panel.
+      // preference we already superseded/expired. Never resurrect it
+      // silently — record the payment detail (above) and scream so it gets
+      // manual review + refund via the MP panel.
       if (
         order.status === OrderStatus.CANCELLED &&
         orderStatus === OrderStatus.PAID_PREPARING
       ) {
         this.logger.error(
           `Payment ${paymentData.id} APPROVED on cancelled order ${order.id} — ` +
-            `stock was already restored. Manual review needed: refund via the MP panel ` +
-            `or re-confirm the order and adjust stock.`,
+            `manual review needed: refund via the MP panel or re-confirm the order.`,
         );
         return;
       }

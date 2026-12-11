@@ -38,16 +38,15 @@ interface PreferenceItem {
 // payment-method.config.ts (flat +25%, 6 fixed installments).
 
 /**
- * Stock-hold lifecycle. Checkout reserves stock BEFORE payment, so an
- * abandoned MP checkout holds stock hostage. The MP preference expires at
- * CHECKOUT_EXPIRATION_MINUTES (MP stops accepting the payment), and the
- * hold is released after STOCK_HOLD_RELEASE_MINUTES (> expiration, so a
- * payment can never land on an already-released order).
+ * Checkout lifecycle. An abandoned MercadoPago checkout leaves the order in
+ * PROCESSING_PAYMENT. The MP preference expires at CHECKOUT_EXPIRATION_MINUTES
+ * (MP stops accepting the payment), and the leftover order is cancelled after
+ * CHECKOUT_HOLD_RELEASE_MINUTES (> expiration).
  */
 export const CHECKOUT_EXPIRATION_MINUTES = 60;
-export const STOCK_HOLD_RELEASE_MINUTES = 90;
+export const CHECKOUT_HOLD_RELEASE_MINUTES = 90;
 // Offline (transfer/cash) orders legitimately take days to coordinate by
-// WhatsApp, so their stock hold is released on a much longer window.
+// WhatsApp, so they are cancelled on a much longer window.
 export const TRANSFER_RELEASE_DAYS = 14;
 
 /**
@@ -132,11 +131,8 @@ export class PaymentsService {
   }
 
   /**
-   * Reserve stock and create the Order in a single transaction with a
-   * pessimistic_write lock on the involved variations. Stock is decremented
-   * BEFORE the MercadoPago call so concurrent checkouts can never oversell.
-   * If the MP API call fails, compensateFailedCheckout restores the stock
-   * and marks the order CANCELLED.
+   * Create the Order and then the MercadoPago preference. If the MP API call
+   * fails, compensateFailedCheckout cancels the order.
    */
   async createCheckoutPreferenceFromCart(
     cart: Cart,
@@ -171,17 +167,15 @@ export class PaymentsService {
 
     // A shopper has at most one live checkout: starting a new one (e.g.
     // switching payment method) supersedes their previous pending orders —
-    // stock back, order cancelled, old MP preference expired so it can't
-    // be paid afterwards. Without this, toggling methods kept stacking
-    // stock holds for 90 minutes each.
+    // order cancelled, old MP preference expired so it can't be paid
+    // afterwards.
     await this.supersedePendingCheckouts(userId, sessionId).catch((err) =>
       this.logger.warn(`supersedePendingCheckouts failed: ${err.message}`),
     );
 
-    // Lazy hold release: before reserving new stock, return the stock of
-    // abandoned checkouts. Serverless has no background workers, so this —
-    // plus the daily cron (GET /api/cron/release-stock) — keeps expired
-    // holds from starving the catalogue. Never blocks the checkout.
+    // Lazy cleanup: cancel abandoned checkouts before creating a new order.
+    // Serverless has no background workers, so this — plus the daily cron —
+    // keeps the pending-order list from piling up. Never blocks the checkout.
     await this.releaseExpiredCheckouts().catch((err) =>
       this.logger.warn(`releaseExpiredCheckouts failed: ${err.message}`),
     );
@@ -244,8 +238,8 @@ export class PaymentsService {
           installments: MERCADOPAGO_MAX_INSTALLMENTS,
           default_installments: 1,
         },
-        // MP stops accepting this payment after the stock hold window, so
-        // a released hold can never be paid afterwards.
+        // MP stops accepting this payment after the checkout window, so an
+        // expired preference can never be paid afterwards.
         expires: true,
         expiration_date_to: expiresAt.toISOString().replace('Z', '+00:00'),
         back_urls: {
@@ -322,8 +316,8 @@ export class PaymentsService {
   }
 
   /**
-   * Offline checkout (transfer/cash): reserve stock and create the order at
-   * the discounted transfer price, status PENDING_TRANSFER. No MercadoPago
+   * Offline checkout (transfer/cash): create the order at the discounted
+   * transfer price, status PENDING_TRANSFER. No MercadoPago
    * preference — payment is coordinated by WhatsApp afterwards. Sends the
    * "order received" email. Returns the created order.
    */
@@ -414,7 +408,7 @@ export class PaymentsService {
   /**
    * Supersede the shopper's own pending checkouts: expire their MP
    * preferences (best effort — the payment link stops working) and
-   * compensate the orders (stock back, CANCELLED).
+   * cancel the orders.
    */
   private async supersedePendingCheckouts(
     userId?: string,
@@ -460,28 +454,27 @@ export class PaymentsService {
   }
 
   /**
-   * Release the stock held by abandoned checkouts: orders still in
-   * PROCESSING_PAYMENT older than STOCK_HOLD_RELEASE_MINUTES get their
-   * stock restored and are cancelled. Returns how many were released.
-   * Idempotent and safe to run concurrently (compensation locks rows and
-   * re-checks status inside the transaction).
+   * Cancel abandoned checkouts: orders still in PROCESSING_PAYMENT older than
+   * CHECKOUT_HOLD_RELEASE_MINUTES are marked expired. Returns how many were
+   * released. Idempotent and safe to run concurrently (compensation claims
+   * the row and re-checks status inside the transaction).
    */
   async releaseExpiredCheckouts(): Promise<number> {
     const expired = await this.orderService.findExpiredProcessingPayment(
-      STOCK_HOLD_RELEASE_MINUTES,
+      CHECKOUT_HOLD_RELEASE_MINUTES,
     );
     for (const order of expired) {
       await this.compensateFailedCheckout(order.id, 'expired');
     }
     if (expired.length > 0) {
-      this.logger.log(`Released ${expired.length} expired stock hold(s)`);
+      this.logger.log(`Released ${expired.length} expired checkout(s)`);
     }
     return expired.length;
   }
 
   /**
    * Cancel abandoned offline (transfer/cash) orders older than
-   * TRANSFER_RELEASE_DAYS and restore their stock. Idempotent.
+   * TRANSFER_RELEASE_DAYS. Idempotent.
    */
   async releaseExpiredTransfers(): Promise<number> {
     const expired = await this.orderService.findExpiredPendingTransfer(
@@ -497,9 +490,9 @@ export class PaymentsService {
   }
 
   /**
-   * Restore stock and mark the order `expired` (abandoned hold) or `cancelled`
-   * (rejected payment). Idempotent — repeated calls after the order has
-   * already been compensated are no-ops. Never cancels an order that has an
+   * Mark the order `expired` (abandoned checkout) or `cancelled` (rejected
+   * payment). Idempotent — repeated calls after the order has already been
+   * compensated are no-ops. Never cancels an order that has an
    * approved/pending payment (the webhook may still be in flight).
    */
   /**
@@ -568,11 +561,10 @@ export class PaymentsService {
         .execute();
       if (!claimed.affected) return false;
 
-      // No stock to restore: products are made to order.
       return true;
     });
     if (compensated) {
-      this.logger.log(`Compensated stock + ${target} order ${orderId}`);
+      this.logger.log(`Order ${orderId} moved to ${target}`);
     }
   }
 
@@ -696,15 +688,15 @@ export class PaymentsService {
         throw new Error(`Order not found for payment ${paymentId}`);
       }
 
-      // A rejected/failed payment releases the stock hold. Do it BEFORE
-      // recording the payment detail (which flips the order to CANCELLED),
-      // because compensation only acts on pre-payment states.
+      // A rejected/failed payment cancels the order. Do it BEFORE recording
+      // the payment detail (which flips the order to CANCELLED), because
+      // compensation only acts on pre-payment states.
       const rejected = ['rejected', 'failed', 'cancelled'].includes(
         paymentData.status.toLowerCase(),
       );
       if (rejected) {
         this.logger.log(
-          `Payment ${paymentId} ${paymentData.status} — restoring stock.`,
+          `Payment ${paymentId} ${paymentData.status} — cancelling the order.`,
         );
         await this.compensateFailedCheckout(order.id, 'cancelled');
       }
@@ -716,7 +708,6 @@ export class PaymentsService {
         case 'approved': {
           this.logger.log(`Payment ${paymentId} approved.`);
           await this.clearCartAfterPayment(order.userId, order.sessionId);
-          // Products are made to order: nothing to reserve or restore.
           // The confirmation email is awaited (serverless freezes the
           // function as soon as it responds).
           if (order.customerEmail && order.status !== OrderStatus.CANCELLED) {
@@ -743,7 +734,7 @@ export class PaymentsService {
         case 'rejected':
         case 'failed':
         case 'cancelled': {
-          // Stock already restored above (before updateOrderPayment).
+          // Order already cancelled above (before updateOrderPayment).
           const rejectedOrder = await this.orderService.findById(order.id);
           if (rejectedOrder) {
             await this.notifyShop(rejectedOrder, 'payment_rejected');

@@ -3,7 +3,6 @@ import {
   IsNumber,
   IsOptional,
   IsUUID,
-  IsInt,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -44,17 +43,6 @@ export class CreateProductDto {
   })
   @IsOptional()
   attributes?: Record<string, any>;
-
-  @ApiPropertyOptional({
-    description: 'Available stock quantity',
-    example: 50,
-    default: 0,
-    minimum: 0,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  stock?: number;
 
   @ApiProperty({
     description: 'Product template ID to associate with this product',
@@ -100,17 +88,6 @@ export class CreateProductWithImagesDto {
   })
   @IsOptional()
   attributes?: Record<string, any>;
-
-  @ApiPropertyOptional({
-    description: 'Available stock quantity',
-    example: 50,
-    default: 0,
-    minimum: 0,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  stock?: number;
 
   @ApiPropertyOptional({
     description: 'Product images to upload (multipart/form-data)',

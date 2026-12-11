@@ -27,7 +27,7 @@ export class PaymentsController {
   @ApiOperation({
     summary: 'Create a Mercado Pago checkout preference from cart',
     description:
-      'Creates a checkout preference using items from the current cart. Requires authentication and a non-empty cart with sufficient stock.',
+      'Creates a checkout preference using items from the current cart. Requires authentication and a non-empty cart.',
   })
   @ApiResponse({
     status: 201,
@@ -35,23 +35,11 @@ export class PaymentsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Cart is empty or insufficient stock for one or more items',
+    description: 'Cart is empty or the checkout could not be created',
     schema: {
       type: 'object',
       properties: {
-        error: { type: 'string', example: 'INSUFFICIENT_STOCK' },
-        problems: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              productId: { type: 'string' },
-              productName: { type: 'string' },
-              requestedQuantity: { type: 'number' },
-              availableQuantity: { type: 'number' },
-            },
-          },
-        },
+        error: { type: 'string', example: 'CHECKOUT_FAILED' },
         message: { type: 'string' },
       },
     },

@@ -126,7 +126,6 @@ describe('ProductVariationsService', () => {
         ...productData,
         id: 'generated-id',
         sku: 'sku',
-        stock: 0,
         is_active: true,
         sort_order: 0,
         attributes: {},
@@ -134,6 +133,9 @@ describe('ProductVariationsService', () => {
         updated_at: new Date(),
       };
 
+      (productTemplateRepository.findOne as jest.Mock).mockResolvedValue({
+        id: 'template-123',
+      });
       (productRepository.create as jest.Mock).mockReturnValue(productData);
       (productRepository.save as jest.Mock).mockResolvedValue(
         savedProductVariation,

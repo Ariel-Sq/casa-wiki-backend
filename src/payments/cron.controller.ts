@@ -18,14 +18,14 @@ export class CronController {
     private readonly cartService: CartService,
   ) {}
 
-  @Get('release-stock')
+  @Get('maintenance')
   @ApiOperation({
-    summary: 'Daily maintenance: release stock holds + sweep orphan carts',
+    summary: 'Daily maintenance: cancel stale checkouts + sweep orphan carts',
     description:
-      'Cancels PROCESSING_PAYMENT orders older than the hold window (restoring stock) and deletes anonymous carts untouched for 30 days.',
+      'Cancels PROCESSING_PAYMENT orders older than the checkout window, cancels abandoned transfer orders and deletes anonymous carts untouched for 30 days.',
   })
   @ApiResponse({ status: 200, description: 'Counts of the sweep.' })
-  async releaseStock(@Req() req: Request): Promise<{
+  async maintenance(@Req() req: Request): Promise<{
     released: number;
     transfersReleased: number;
     orphanCartsDeleted: number;
