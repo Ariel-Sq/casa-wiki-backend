@@ -22,6 +22,7 @@ import { SiteService } from '@app/site/site.service';
 import { publicImageUrl } from '@app/utils/image-url';
 import type { IStorageService } from '@app/storage/storage.interface';
 import { AdminAuditService } from './admin-audit.service';
+import { signReceiptToken } from '@app/utils/receipt-token';
 import {
   CreateProductDto,
   CreateVariationDto,
@@ -719,7 +720,29 @@ export class AdminService {
          LIMIT 200`,
       status ? [status] : [],
     );
-    return rows;
+    return rows.map((row: { id: string }) => ({
+      ...row,
+      receiptUrl: this.buildReceiptUrl(row.id),
+    }));
+  }
+
+  /** Signed public link to an order's printable receipt (no login needed). */
+  async orderReceiptLink(id: string) {
+    const rows = await this.dataSource.query(
+      'SELECT id FROM orders WHERE id::text = $1',
+      [id],
+    );
+    if (!rows.length) {
+      throw new NotFoundException('Order not found');
+    }
+    return { url: this.buildReceiptUrl(id) };
+  }
+
+  private buildReceiptUrl(orderId: string): string {
+    const site = (
+      process.env.FRONTEND_URL ?? 'https://casawiki.tienda'
+    ).replace(/\/$/, '');
+    return `${site}/comprobante/${orderId}?t=${signReceiptToken(orderId)}`;
   }
 
   async updateOrderStatus(

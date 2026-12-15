@@ -185,6 +185,15 @@ export class AdminController {
     return this.adminService.listOrders(status);
   }
 
+  @Get('orders/:id/receipt-link')
+  @Roles(UserRole.OWNER, UserRole.ADMIN, UserRole.EDITOR)
+  @ApiOperation({
+    summary: 'Signed public link to the printable receipt of an order',
+  })
+  orderReceiptLink(@Param('id') id: string) {
+    return this.adminService.orderReceiptLink(id);
+  }
+
   @Patch('orders/:id/status')
   @Roles(UserRole.OWNER, UserRole.ADMIN)
   updateOrderStatus(

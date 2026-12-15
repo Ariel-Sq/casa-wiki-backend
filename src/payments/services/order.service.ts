@@ -261,6 +261,17 @@ export class OrderService {
   }
 
   /**
+   * Find one order for the public receipt link. The caller must have already
+   * validated the signed receipt token — this method does not scope by user.
+   */
+  async findForReceiptById(orderId: string): Promise<Order | null> {
+    return this.orderRepository.findOne({
+      where: { id: orderId },
+      relations: ['items'],
+    });
+  }
+
+  /**
    * Find a still-live MP checkout hold for the owner + idempotency key, so a
    * repeated attempt (re-click / retry) can reuse its existing preference
    * instead of creating another order.

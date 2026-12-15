@@ -1,9 +1,10 @@
-import { Controller, Get, NotFoundException, Param } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { OrderService } from './services/order.service';
 import { Order } from './entities/order.entity';
 import { UserInfo } from '@app/auth/decorators/user-info.decorator';
 import { rewriteCartItemImageUrls } from '@app/utils/image-url';
+import { verifyReceiptToken } from '@app/utils/receipt-token';
 
 @ApiTags('Orders')
 @Controller('orders')
@@ -25,6 +26,29 @@ export class OrdersController {
     // Reuse the cart helper — same productVariation.images shape applies.
     orders.forEach((order) => rewriteCartItemImageUrls(order.items as any));
     return orders;
+  }
+
+  @Get('receipt/:id')
+  @ApiOperation({
+    summary: 'Get an order for the shared receipt link',
+    description:
+      'Returns the order data used by the printable receipt. Access is granted ' +
+      'by the signed token the admin panel attaches (`?token=`), so the buyer ' +
+      'can open the link without signing in. Invalid or missing token → 404.',
+  })
+  @ApiResponse({ status: 200, type: Order })
+  async findForReceipt(
+    @Param('id') id: string,
+    @Query('token') token?: string,
+  ): Promise<Order> {
+    if (!token || !verifyReceiptToken(id, token)) {
+      throw new NotFoundException('Order not found');
+    }
+    const order = await this.orderService.findForReceiptById(id);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+    return order;
   }
 
   @Get(':id')
