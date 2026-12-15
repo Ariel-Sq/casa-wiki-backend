@@ -16,8 +16,12 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import { UserRole } from '@app/users/entities/user.entity';
+
+/** Optional text fields: an empty input means "not provided", not an invalid value. */
+const emptyToUndefined = ({ value }: { value: unknown }) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 export class CreateProductDto {
   @IsString()
@@ -239,15 +243,18 @@ export class CreateManualOrderDto {
   @MaxLength(200)
   customerName: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsEmail()
   customerEmail?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(50)
   customerPhone?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(30)
@@ -262,41 +269,49 @@ export class CreateManualOrderDto {
   @IsIn(['delivery', 'pickup'])
   deliveryMethod: 'delivery' | 'pickup';
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(255)
   deliveryAddress?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(20)
   deliveryNumber?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(50)
   deliveryFloor?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(50)
   deliveryApartment?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(100)
   deliveryCity?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(100)
   deliveryState?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(20)
   deliveryPostalCode?: string;
 
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -318,6 +333,7 @@ export class CreateManualOrderDto {
   sendEmail?: boolean;
 
   /** Shop-only notes; never printed on the buyer receipt. */
+  @Transform(emptyToUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(1000)
