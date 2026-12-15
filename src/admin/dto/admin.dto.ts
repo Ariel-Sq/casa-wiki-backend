@@ -1,4 +1,5 @@
 import {
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEmail,
@@ -13,7 +14,9 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { UserRole } from '@app/users/entities/user.entity';
 
 export class CreateProductDto {
@@ -196,4 +199,127 @@ export class UpdateHeroDto {
 export class UpdateReviewStatusDto {
   @IsIn(['pending', 'approved', 'rejected', 'hidden'])
   status: 'pending' | 'approved' | 'rejected' | 'hidden';
+}
+
+/**
+ * One line of a manual order. Either a catalogue variation (`variationId`) or
+ * a free line with its own title and price (a custom piece that is not in the
+ * catalogue). Prices are always re-validated server-side.
+ */
+export class ManualOrderItemDto {
+  @IsOptional()
+  @IsUUID('4')
+  variationId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(255)
+  title?: string;
+
+  @IsInt()
+  @Min(1)
+  quantity: number;
+
+  /** Negociated unit price; falls back to the catalogue price. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  unitPrice?: number;
+}
+
+/**
+ * Sale typed in from the admin panel (WhatsApp/phone orders). It reuses the
+ * same order table as the storefront, so the receipt link and the deposit
+ * workflow keep working unchanged.
+ */
+export class CreateManualOrderDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  customerName: string;
+
+  @IsOptional()
+  @IsEmail()
+  customerEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  customerPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  customerDni?: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ManualOrderItemDto)
+  items: ManualOrderItemDto[];
+
+  @IsIn(['delivery', 'pickup'])
+  deliveryMethod: 'delivery' | 'pickup';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  deliveryAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  deliveryNumber?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  deliveryFloor?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  deliveryApartment?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deliveryCity?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  deliveryState?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  deliveryPostalCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  deliveryNotes?: string;
+
+  /** Defaults to 50% of the total. */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  depositAmount?: number;
+
+  /** Deposit already collected: the order starts in `paid_preparing`. */
+  @IsBoolean()
+  depositPaid: boolean;
+
+  /** Send the usual confirmation email to the buyer (default true). */
+  @IsOptional()
+  @IsBoolean()
+  sendEmail?: boolean;
+
+  /** Shop-only notes; never printed on the buyer receipt. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  internalNotes?: string;
 }

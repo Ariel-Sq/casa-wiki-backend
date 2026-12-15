@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, In, Repository } from 'typeorm';
+import { randomUUID } from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProductTemplate } from '@app/products/entities/product-template.entity';
 import { ProductVariation } from '@app/products/entities/product-variation.entity';
@@ -14,6 +15,7 @@ import { ProductImage } from '@app/products/entities/product-image.entity';
 import { Category } from '@app/categories/entities/category.entity';
 import { User, UserRole, AuthProvider } from '@app/users/entities/user.entity';
 import { Order, OrderStatus } from '@app/payments/entities/order.entity';
+import { OrderItem } from '@app/payments/entities/order-item.entity';
 import { Review, ReviewStatus } from '@app/reviews/entities/review.entity';
 import { ModerationService } from '@app/reviews/services/moderation.service';
 import { ReviewsService } from '@app/reviews/services/reviews.service';
@@ -23,7 +25,9 @@ import { publicImageUrl } from '@app/utils/image-url';
 import type { IStorageService } from '@app/storage/storage.interface';
 import { AdminAuditService } from './admin-audit.service';
 import { signReceiptToken } from '@app/utils/receipt-token';
+import { orderEmailFor } from '@app/notifications/order-emails';
 import {
+  CreateManualOrderDto,
   CreateProductDto,
   CreateVariationDto,
   InviteUserDto,
@@ -709,7 +713,7 @@ export class AdminService {
               o."deliveryApartment",
               o."deliveryCity", o."deliveryState", o."deliveryPostalCode",
               o."deliveryNotes", o."depositAmount",
-              o."balanceAmount", o."depositPaidAt", o."createdAt",
+              o."balanceAmount", o."depositPaidAt", o."createdAt", o."source",
               COALESCE(SUM(oi.quantity), 0)::int AS items,
               STRING_AGG(oi.title, ' · ') AS titles
          FROM orders o
@@ -743,6 +747,210 @@ export class AdminService {
       process.env.FRONTEND_URL ?? 'https://casawiki.tienda'
     ).replace(/\/$/, '');
     return `${site}/comprobante/${orderId}?t=${signReceiptToken(orderId)}`;
+  }
+
+  /**
+   * Order id with a display reference (first 8 hex chars) that no other order
+   * uses. The full UUID is unique by construction; the short reference is what
+   * the buyer sees on WhatsApp/receipts, so it gets its own check.
+   */
+  private async allocateOrderId(): Promise<string> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const id = randomUUID();
+      const clash = await this.dataSource.query(
+        'SELECT 1 FROM orders WHERE left(id::text, 8) = $1 LIMIT 1',
+        [id.slice(0, 8)],
+      );
+      if (!clash.length) return id;
+    }
+    throw new Error('Could not allocate a unique order reference');
+  }
+
+  /**
+   * Manual sale typed in from the panel (WhatsApp/phone). Same order table and
+   * receipt workflow as the storefront; totals and deposit are recomputed here,
+   * never trusted from the client.
+   */
+  async createManualOrder(dto: CreateManualOrderDto, actor: AdminActor) {
+    if (
+      dto.deliveryMethod === 'delivery' &&
+      (!dto.deliveryAddress?.trim() ||
+        !dto.deliveryNumber?.trim() ||
+        !dto.deliveryCity?.trim() ||
+        !dto.deliveryState?.trim() ||
+        !dto.deliveryPostalCode?.trim())
+    ) {
+      throw new BadRequestException(
+        'Completá la dirección de entrega: calle, número, localidad, provincia y código postal.',
+      );
+    }
+
+    const variationIds = dto.items
+      .map((item) => item.variationId)
+      .filter((id): id is string => Boolean(id));
+    const variations = variationIds.length
+      ? await this.variations.find({ where: { id: In(variationIds) } })
+      : [];
+    const variationById = new Map(variations.map((v) => [v.id, v]));
+
+    const round2 = (value: number) => Math.round(value * 100) / 100;
+    const lines = dto.items.map((item) => {
+      if (item.variationId) {
+        const variation = variationById.get(item.variationId);
+        if (!variation) {
+          throw new BadRequestException('Producto del catálogo no encontrado');
+        }
+        return {
+          productVariationId: variation.id,
+          title: variation.name,
+          quantity: item.quantity,
+          unitPrice: round2(item.unitPrice ?? Number(variation.price)),
+        };
+      }
+      if (!item.title?.trim() || item.unitPrice === undefined) {
+        throw new BadRequestException(
+          'Cada ítem libre necesita una descripción y un precio.',
+        );
+      }
+      return {
+        productVariationId: null,
+        title: item.title.trim(),
+        quantity: item.quantity,
+        unitPrice: round2(item.unitPrice),
+      };
+    });
+
+    const totalAmount = round2(
+      lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
+    );
+    if (totalAmount <= 0) {
+      throw new BadRequestException('El total del pedido tiene que ser mayor a cero.');
+    }
+
+    const depositAmount =
+      dto.depositAmount !== undefined
+        ? round2(dto.depositAmount)
+        : round2(totalAmount * 0.5);
+    if (depositAmount > totalAmount) {
+      throw new BadRequestException('La seña no puede superar el total del pedido.');
+    }
+    const balanceAmount = round2(totalAmount - depositAmount);
+
+    const status = dto.depositPaid
+      ? OrderStatus.PAID_PREPARING
+      : OrderStatus.PENDING_TRANSFER;
+
+    const email = dto.customerEmail?.trim().toLowerCase() || null;
+    const customer = email
+      ? await this.users.findOne({ where: { email } })
+      : null;
+
+    const orderId = await this.allocateOrderId();
+
+    const order = await this.dataSource.transaction(async (manager) => {
+      const orderRepo = manager.getRepository(Order);
+      const itemRepo = manager.getRepository(OrderItem);
+
+      const saved = await orderRepo.save(
+        orderRepo.create({
+          id: orderId,
+          userId: customer?.id,
+          status,
+          totalAmount,
+          customerName: dto.customerName.trim(),
+          customerEmail: email,
+          customerPhone: dto.customerPhone?.trim() || null,
+          customerDni: dto.customerDni?.trim() || null,
+          deliveryMethod: dto.deliveryMethod,
+          deliveryAddress:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryAddress?.trim() || null
+              : null,
+          deliveryNumber:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryNumber?.trim() || null
+              : null,
+          deliveryFloor:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryFloor?.trim() || null
+              : null,
+          deliveryApartment:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryApartment?.trim() || null
+              : null,
+          deliveryCity:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryCity?.trim() || null
+              : null,
+          deliveryState:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryState?.trim() || null
+              : null,
+          deliveryPostalCode:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryPostalCode?.trim() || null
+              : null,
+          deliveryNotes:
+            dto.deliveryMethod === 'delivery'
+              ? dto.deliveryNotes?.trim() || null
+              : null,
+          depositAmount,
+          balanceAmount,
+          depositPaidAt: dto.depositPaid ? new Date() : null,
+          source: 'manual',
+          createdByUserId: actor.id,
+          internalNotes: dto.internalNotes?.trim() || null,
+        }),
+      );
+
+      const items: OrderItem[] = [];
+      for (const line of lines) {
+        items.push(
+          await itemRepo.save(
+            itemRepo.create({
+              orderId: saved.id,
+              ...line,
+            }),
+          ),
+        );
+      }
+      saved.items = items;
+      return saved;
+    });
+
+    if (dto.sendEmail !== false && email) {
+      const content = orderEmailFor(status, order.id, {
+        depositAmount,
+        balanceAmount,
+      });
+      if (content) {
+        await this.email
+          .send(email, content.subject, content.text)
+          .catch((error) =>
+            this.logger.warn(
+              `Manual order email failed for ${order.id}: ${error.message}`,
+            ),
+          );
+      }
+    }
+
+    await this.audit.log({
+      actorId: actor.id,
+      actorEmail: actor.email,
+      action: 'create-order',
+      entity: 'order',
+      entityId: order.id,
+      payload: { source: 'manual', totalAmount, depositPaid: dto.depositPaid },
+    });
+
+    return {
+      id: order.id,
+      receiptUrl: this.buildReceiptUrl(order.id),
+      totalAmount,
+      depositAmount,
+      balanceAmount,
+      status,
+    };
   }
 
   async updateOrderStatus(

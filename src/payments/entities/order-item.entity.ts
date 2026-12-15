@@ -18,8 +18,13 @@ export class OrderItem {
   @Column()
   orderId: string;
 
-  @Column()
-  productVariationId: string;
+  /**
+   * Nullable on purpose: manual orders can include a custom line (a one-off
+   * piece) that has no catalogue variation behind it. The title and price are
+   * stored on the row itself either way.
+   */
+  @Column({ nullable: true })
+  productVariationId: string | null;
 
   @Column()
   title: string;

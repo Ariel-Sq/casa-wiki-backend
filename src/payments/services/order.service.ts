@@ -132,6 +132,9 @@ export class OrderService {
    * Abandoned offline (transfer/cash) orders older than `maxAgeDays`: nobody
    * confirmed the payment. Released on a long window (they legitimately take
    * days to coordinate by WhatsApp), unlike the 90-min MP hold.
+   *
+   * Manual orders are excluded: an admin-entered sale is a real deal (often
+   * already paid in cash) and must never be auto-cancelled by the sweep.
    */
   async findExpiredPendingTransfer(maxAgeDays: number): Promise<Order[]> {
     return this.orderRepository
@@ -140,6 +143,7 @@ export class OrderService {
       .where('order.status = :status', {
         status: OrderStatus.PENDING_TRANSFER,
       })
+      .andWhere("order.source <> 'manual'")
       .andWhere('order.createdAt < now() - make_interval(days => :days)', {
         days: maxAgeDays,
       })

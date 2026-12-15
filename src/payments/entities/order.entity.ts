@@ -128,6 +128,18 @@ export class Order {
   @Column({ type: 'varchar', nullable: true })
   checkoutKey: string | null;
 
+  /** `store` for storefront checkouts, `manual` for admin-panel sales. */
+  @Column({ type: 'varchar', default: 'store' })
+  source: string;
+
+  /** Admin user who created a manual order; null for storefront orders. */
+  @Column({ type: 'uuid', nullable: true })
+  createdByUserId: string | null;
+
+  /** Shop-only notes about the sale; never shown to the buyer. */
+  @Column({ type: 'text', nullable: true })
+  internalNotes: string | null;
+
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: true })
   items: OrderItem[];
 

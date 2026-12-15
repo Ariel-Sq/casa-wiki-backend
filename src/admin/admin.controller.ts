@@ -18,6 +18,7 @@ import { AdminGuard, Roles, type AdminActor } from './admin.guard';
 import { AdminService } from './admin.service';
 import {
   CreateCategoryDto,
+  CreateManualOrderDto,
   CreateProductDto,
   CreateVariationDto,
   InviteUserDto,
@@ -192,6 +193,19 @@ export class AdminController {
   })
   orderReceiptLink(@Param('id') id: string) {
     return this.adminService.orderReceiptLink(id);
+  }
+
+  @Post('orders')
+  @Roles(UserRole.OWNER, UserRole.ADMIN)
+  @ApiOperation({
+    summary: 'Create a manual order (phone/WhatsApp sale)',
+    description:
+      'Same order table as the storefront: totals, deposit and status are ' +
+      'recomputed server-side. Catalogue lines use the variation price unless ' +
+      'a negotiated unit price is sent; free lines require title and price.',
+  })
+  createOrder(@Body() dto: CreateManualOrderDto, @Req() req: any) {
+    return this.adminService.createManualOrder(dto, this.actor(req));
   }
 
   @Patch('orders/:id/status')
